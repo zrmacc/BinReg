@@ -1,22 +1,25 @@
-# Purpose: Delta for binary regression models
-# Updated: 180914
+# Purpose: Delta (derivative of inverse-link) for binary regression models.
+# Updated: 2026-03-06.
 
-#' Delta for Binary Regression
-#' 
-#' @param h Linear predictor. 
-#' @param model Selected from among logistic, probit, and robit.
-#' @param df Degrees of freedom if the robit model is selected. 
-#' @importFrom stats dlogis dnorm pnorm dt pt
-
-delta.BinReg = function(h,model,df=NULL){
-  # Calculate weights
-  if(model=="logistic"){
-    Out = dlogis(x=h);
-  } else if(model=="probit"){
-    Out = dnorm(x=h);
-  } else if(model=="robit"){
-    Out = dt(x=h,df=df);
+#' Derivative of Inverse Link (Delta) for Binary Regression
+#'
+#' Evaluates \eqn{\partial \mu / \partial \eta}, the derivative of the inverse link,
+#' used in IRLS for the working response and weights.
+#'
+#' @param h Linear predictor \eqn{\eta} (vector or scalar).
+#' @param model Link name: \code{"logistic"}, \code{"probit"}, or \code{"robit"}.
+#' @param df Degrees of freedom for the robit link (required when \code{model == "robit"}).
+#'
+#' @return A vector of derivatives with the same length as \code{h}.
+#'
+#' @keywords internal
+DeltaBinReg <- function(h, model, df = NULL) {
+  if (model == "logistic") {
+    out <- stats::dlogis(x = h)
+  } else if (model == "probit") {
+    out <- stats::dnorm(x = h)
+  } else if (model == "robit") {
+    out <- stats::dt(x = h, df = df)
   }
-  # Output
-  return(Out);
+  return(out)
 }

@@ -1,0 +1,50 @@
+# R
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj.user
+*.Rproj
+.Rproj.user/
+
+# Build / install
+*.o
+*.so
+*.dll
+src/*.o
+src/*.so
+src/*.dll
+
+# R CMD check / build
+.Rcheck/
+..Rcheck/
+*.tar.gz
+src/symbols.rds
+*.zip
+
+# Vignettes (built)
+vignettes/*.html
+!vignettes/*.Rmd
+
+# Cache and temp
+.cache/
+*.cache
+*~
+*.swp
+*.swo
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# R Markdown
+*.html
+!vignettes/*.Rmd
+
+# testthat
+testthat/_snaps/
+
+# Rcpp (generated; optional to ignore if you want to track)
+# R/RcppExports.R
+# src/RcppExports.cpp

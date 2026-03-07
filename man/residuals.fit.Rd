@@ -2,20 +2,24 @@
 % Please edit documentation in R/Class.R
 \name{residuals.fit}
 \alias{residuals.fit}
-\title{Extract Residuals from a Fitted Regression Model}
+\title{Extract Residuals from a Fitted Binary Regression Model}
 \usage{
 \method{residuals}{fit}(object, ..., type = "raw")
 }
 \arguments{
-\item{object}{A \code{fit} object.}
+\item{object}{An object of class \code{fit}.}
 
 \item{...}{Unused.}
 
-\item{type}{Either raw or pearson.}
+\item{type}{\code{"raw"} for \eqn{y - \hat{\mu}}; \code{"pearson"} for
+standardized (Pearson) residuals; \code{"deviance"} for deviance residuals.}
 }
 \value{
-A numeric vector of residuals.
+Numeric vector of residuals (same length as \code{object@Residuals}).
 }
 \description{
-Returns the estimated residuals from an object of class \code{fit}.
+Returns raw residuals \eqn{y - \hat{\mu}}, Pearson residuals
+\eqn{(y - \hat{\mu}) / \sqrt{\hat{\mu}(1-\hat{\mu})}}, or deviance residuals
+\eqn{\mathrm{sign}(y - \hat{\mu}) \sqrt{d_i}}, where \eqn{d_i} is the
+observation's contribution to the binomial deviance.
 }

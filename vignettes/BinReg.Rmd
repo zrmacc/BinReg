@@ -4,29 +4,57 @@ author: "Zachary McCaw"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Binary Regression Regression}
+  %\VignetteIndexEntry{Binary Regression Models}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r global_options, include=FALSE}
-knitr::opts_chunk$set(echo=T, warning=F, message=F, cache=F, results='hold');
+```{r global_options, include = FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  cache = FALSE,
+  results = "hold"
+)
+library(Rcpp)
+library(BinReg)
 ```
 
 ## Contents
 
 * [Introduction](#introduction)
+* [Estimation procedure](#estimation-procedure)
 * [Logistic](#logistic)
 * [Probit](#probit)
 * [Robit](#robit)
 
-# Introduction
+## Introduction
 
 This package provides implementations of regression models for a binary outcome. Throughout denote the outcome $y_{i}\in\{0,1\}$, the covariates $x_{i}\in\mathbb{R}^{p}$, and the linear predictor $\eta_{i} = x_{i}'\beta$.
 
-# Logistic
+## Estimation procedure
 
-## Model
+Parameters are estimated by **iteratively re-weighted least squares (IRLS)**. For each of the models below, the conditional mean of $y_i$ given $x_i$ is $\mu_i = g^{-1}(\eta_i)$, where $g^{-1}$ is the inverse link (the CDF of the latent distribution: logistic, normal, or $t$). IRLS treats the MLE as the solution to a sequence of weighted least-squares problems.
+
+**Initialization.** Coefficients are initialized by ordinary least squares regressing $(y_i - \text{offset}_i)$ on $x_i$.
+
+**Update step.** At the current linear predictor $\eta = X\beta + \text{offset}$, define:
+
+- **Fitted values:** $\mu_i = g^{-1}(\eta_i)$.
+- **Delta:** $\delta_i = \frac{\partial g^{-1}(\eta_i)}{\partial \eta_i}$ (derivative of the inverse link).
+- **Working response:** $u_i = (\eta_i - \text{offset}_i) + \frac{y_i - \mu_i}{\delta_i}$.
+- **Weights:** $w_i$ are chosen so that the weighted normal equations correspond to the score of the Bernoulli likelihood. For logistic regression, $w_i = \delta_i^2 / (\mu_i(1-\mu_i))$ reduces to $\mu_i(1-\mu_i)$; for probit and robit, $w_i$ has a closed form in terms of $\delta_i$, $\mu_i$, and $1-\mu_i$.
+
+The updated $\beta$ is then the weighted least-squares solution: $\beta^{(new)} = (X'WX)^{-1} X'W u$, where $W = \text{diag}(w_1,\ldots,w_n)$.
+
+**Convergence.** Iteration continues until the increase in the log-likelihood falls below a tolerance (default `1e-8`) or a maximum iteration count is reached. The observed information at convergence is $J = X'WX$ (evaluated at the final weights), and standard errors for coefficients are obtained from $J^{-1}$.
+
+All three models use a C++ IRLS implementation; the robit link uses the central $t$ (Rmath).
+
+## Logistic
+
+### Model
 
 In logistic regression, the latent variable $z_{i}$ follows a logistic distribution with center $\eta_{i}$ and unit scale:
 
@@ -37,48 +65,44 @@ $$
 
 ## Estimation
 
-Below, data are simulated for $n=10^{3}$ subjects. The model matrix `X` includes an intercept and four standard normal covariates. The function `rBinReg` is provided for simulating from binary regression models. The function `Fit.BinReg` with `model="logistic"` specifies a logistic model. 
+Below, data are simulated for $n=10^{3}$ subjects. The model matrix `x` includes an intercept and four standard normal covariates. The function `GenBinReg` is provided for simulating from binary regression models. The function `FitBinReg` with `model = "logistic"` specifies a logistic model. Fitting uses the package's C++ IRLS implementation.
 
 ```{r}
-set.seed(101);
-library(BinReg);
-# Subjects
-n = 1e3;
-# Design matrix
-X = cbind(1,matrix(rnorm(n=4*n),nrow=n));
-# Regression coefficient
-b = c(1,-1,2,-1,0);
-# Logistic outcome
-y = rBinReg(X,b,model="logistic");
-# Estimate regression parameters
-M = Fit.BinReg(y=y,X=X,model="logistic");
-show(M);
+set.seed(101)
+library(BinReg)
+
+n <- 1e3
+x <- cbind(1, matrix(rnorm(n * 4), nrow = n))
+b <- c(1, -1, 2, -1, 0)
+y <- GenBinReg(x, b, model = "logistic")
+m <- FitBinReg(y, x, model = "logistic")
+show(m)
 ```
 
-## Inference
+### Inference
 
-Wald tests for individual coefficients are stored in `M@Coefficients` and displayed using the `show` method. The function `Score.BinReg` performs score tests on subsets of the regression coefficients. The test is specified using a logical vector `L` with as many elements as columns in the model matrix `X`. An element of `L` is set to `TRUE` if the regression coefficient for that column of `X` is fixed under $H_{0}$. An element of `L` is set to `FALSE` if the regression coefficient for that column requires estimation under $H_{0}$. At least one element of `L` must be `TRUE` (i.e. a test must be specified) and at least one element of `L` must be `FALSE` (i.e. a null model must be estimable).
+Wald tests for individual coefficients are stored in `m@Coefficients` and displayed using the `show` method. The function `ScoreBinReg` performs score tests on subsets of the regression coefficients. The test is specified using a logical vector `l` with as many elements as columns in the model matrix `x`. An element of `l` is set to `TRUE` if the regression coefficient for that column of `x` is fixed under $H_{0}$. An element of `l` is set to `FALSE` if the regression coefficient for that column requires estimation under $H_{0}$. At least one element of `l` must be `TRUE` (i.e. a test must be specified) and at least one element of `l` must be `FALSE` (i.e. a null model must be estimable).
 
-Below, various hypothses are tested on the example data. The first is an overall test that the coefficients for all covariates, other than the intercept, are zero. The null hypothesis is $H_{0}:\beta_{1}=\beta_{2}=\beta_{3}=\beta_{4}=0$, which is false. The second is an individual test that the coefficient for the fourth covariate is zero. The null hypothesis is $H_{0}:\beta_{4}=0$, which is true. The third is a joint test that the coefficient for the second covariate is zero, and the coefficient for the fourth covariate is two. The null hypothesis is $H_{0}:\beta_{2}=0,\beta_{4}=2$, which if false. The fourth is a joint test that the coefficients for the first and third covariates are equal to negative one. The null hypothesis is $H_{0}:\beta_{1}=\beta_{3}=-1$, which is true. All models include an intercept $\beta_{0}$, since in each case `L[1]=FALSE`. 
+Below, various hypotheses are tested on the example data. The first is an overall test that the coefficients for all covariates, other than the intercept, are zero. The null hypothesis is $H_{0}:\beta_{1}=\beta_{2}=\beta_{3}=\beta_{4}=0$, which is false. The second is an individual test that the coefficient for the fourth covariate is zero. The null hypothesis is $H_{0}:\beta_{4}=0$, which is true. The third is a joint test that the coefficient for the second covariate is zero, and the coefficient for the fourth covariate is two. The null hypothesis is $H_{0}:\beta_{2}=0,\beta_{4}=2$, which is false. The fourth is a joint test that the coefficients for the first and third covariates are equal to negative one. The null hypothesis is $H_{0}:\beta_{1}=\beta_{3}=-1$, which is true. All models include an intercept $\beta_{0}$, since in each case `l[1] = FALSE`.
 
 ```{r}
-cat("Test of b1=b2=b3=b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,T,T,T),model="logistic",report=F);
-cat("\n");
-cat("Test of b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,F,F,T),model="logistic",report=F);
-cat("\n");
-cat("Test of b2=0, b4=2:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,T,F,T),b10=c(0,2),model="logistic",report=F);
-cat("\n");
-cat("Test of b1=b3=-1:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,F,T,F),b10=c(-1,-1),model="logistic",report=F);
-cat("\n");
+cat("Test of b1=b2=b3=b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, TRUE, TRUE, TRUE), model = "logistic", report = FALSE)
+cat("\n")
+cat("Test of b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, FALSE, FALSE, TRUE), model = "logistic", report = FALSE)
+cat("\n")
+cat("Test of b2=0, b4=2:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, TRUE, FALSE, TRUE), b_10 = c(0, 2), model = "logistic", report = FALSE)
+cat("\n")
+cat("Test of b1=b3=-1:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, FALSE, TRUE, FALSE), b_10 = c(-1, -1), model = "logistic", report = FALSE)
+cat("\n")
 ```
 
-# Probit
+## Probit
 
-## Model
+### Model
 
 In probit regression, the latent variable $z_{i}$ follows a normal distribution with center $\eta_{i}$ and unit scale:
 
@@ -87,40 +111,38 @@ z_{i}|x_{i} \sim N\big(\eta_{i},1) \\
 y_{i} = I[z_{i}>0]
 $$
 
-## Estimation
+### Estimation
 
-The function `Fit.BinReg` with `model="probit"` specifies a probit model. 
+The function `FitBinReg` with `model = "probit"` specifies a probit model. Fitting uses the package’s C++ IRLS implementation.
 
 ```{r}
-# Probit outcome
-y = rBinReg(X,b,model="probit");
-# Estimate regression parameters
-M = Fit.BinReg(y=y,X=X,model="probit");
-show(M);
+y <- GenBinReg(x, b, model = "probit")
+m <- FitBinReg(y, x, model = "probit")
+show(m)
 ```
 
-## Inference
+### Inference
 
 The same hypotheses considered previously are tested for the probit model. 
 
 ```{r}
-cat("Test of b1=b2=b3=b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,T,T,T),model="probit",report=F);
-cat("\n");
-cat("Test of b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,F,F,T),model="probit",report=F);
-cat("\n");
-cat("Test of b2=0, b4=2:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,T,F,T),b10=c(0,2),model="probit",report=F);
-cat("\n");
-cat("Test of b1=b3=-1:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,F,T,F),b10=c(-1,-1),model="probit",report=F);
-cat("\n");
+cat("Test of b1=b2=b3=b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, TRUE, TRUE, TRUE), model = "probit", report = FALSE)
+cat("\n")
+cat("Test of b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, FALSE, FALSE, TRUE), model = "probit", report = FALSE)
+cat("\n")
+cat("Test of b2=0, b4=2:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, TRUE, FALSE, TRUE), b_10 = c(0, 2), model = "probit", report = FALSE)
+cat("\n")
+cat("Test of b1=b3=-1:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, FALSE, TRUE, FALSE), b_10 = c(-1, -1), model = "probit", report = FALSE)
+cat("\n")
 ```
 
-# Robit
+## Robit
 
-## Model
+### Model
 
 In robit regression, the latent variable $z_{i}$ follows a $t_{\nu}$ distribution with center $\eta_{i}$, unit scale, and specified degrees of freedom $\nu$:
 
@@ -129,35 +151,32 @@ z_{i}|x_{i} \sim t_{\nu}(\eta_{i}) \\
 y_{i} = I[z_{i}>0]
 $$
 
-## Estimation
+### Estimation
 
-The function `Fit.BinReg` with `model="robit"` specifies a robit model. Note that the degrees of freedom requires specification. The robit model with `df=7` is similar to the logistic model. 
+The function `FitBinReg` with `model = "robit"` specifies a robit model. The degrees of freedom must be specified. The robit model with `df = 7` is similar to the logistic model. Fitting uses the package’s C++ IRLS implementation (central $t$ link via Rmath).
 
 ```{r}
-# Degrees of freedom
-df = 7;
-# Robit outcome
-y = rBinReg(X,b,model="robit",df=df);
-# Recover regression parameters
-M = Fit.BinReg(y=y,X=X,model="robit",df=df);
-show(M);
+df <- 7
+y <- GenBinReg(x, b, model = "robit", df = df)
+m <- FitBinReg(y, x, model = "robit", df = df)
+show(m)
 ```
 
-## Inference
+### Inference
 
 The same hypotheses considered previously are tested for the robit model. Note that the degrees of freedom requires specification.
 
 ```{r}
-cat("Test of b1=b2=b3=b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,T,T,T),model="robit",df=df,report=F);
-cat("\n");
-cat("Test of b4=0:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,F,F,T),model="robit",df=df,report=F);
-cat("\n");
-cat("Test of b2=0, b4=2:\n");
-Score.BinReg(y=y,X=X,L=c(F,F,T,F,T),b10=c(0,2),model="robit",df=df,report=F);
-cat("\n");
-cat("Test of b1=b3=-1:\n");
-Score.BinReg(y=y,X=X,L=c(F,T,F,T,F),b10=c(-1,-1),model="robit",df=df,report=F);
-cat("\n");
+cat("Test of b1=b2=b3=b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, TRUE, TRUE, TRUE), model = "robit", df = df, report = FALSE)
+cat("\n")
+cat("Test of b4=0:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, FALSE, FALSE, TRUE), model = "robit", df = df, report = FALSE)
+cat("\n")
+cat("Test of b2=0, b4=2:\n")
+ScoreBinReg(y, x, l = c(FALSE, FALSE, TRUE, FALSE, TRUE), b_10 = c(0, 2), model = "robit", df = df, report = FALSE)
+cat("\n")
+cat("Test of b1=b3=-1:\n")
+ScoreBinReg(y, x, l = c(FALSE, TRUE, FALSE, TRUE, FALSE), b_10 = c(-1, -1), model = "robit", df = df, report = FALSE)
+cat("\n")
 ```

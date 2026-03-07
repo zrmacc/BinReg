@@ -1,2 +1,13 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^\.github$
+^Development$
+^README\.Rmd$
+^README\.md$
+^README\.html$
+^\.git$
+^\.gitignore$
+^\.Rhistory$
+^\.cache$
+^\..*\.swp$
+^.*\.orig$

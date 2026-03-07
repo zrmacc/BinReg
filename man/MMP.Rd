@@ -2,7 +2,7 @@
 % Please edit documentation in R/RcppExports.R
 \name{MMP}
 \alias{MMP}
-\title{Matrix Matrix Product}
+\title{Matrix-matrix product.}
 \usage{
 MMP(A, B)
 }

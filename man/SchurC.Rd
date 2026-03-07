@@ -2,16 +2,16 @@
 % Please edit documentation in R/RcppExports.R
 \name{SchurC}
 \alias{SchurC}
-\title{Schur complement}
+\title{Schur complement.}
 \usage{
 SchurC(Ibb, Iaa, Iba)
 }
 \arguments{
-\item{Ibb}{Information of target parameter}
+\item{Ibb}{Information of target parameter.}
 
-\item{Iaa}{Information of nuisance parameter}
+\item{Iaa}{Information of nuisance parameter.}
 
-\item{Iba}{Cross information between target and nuisance parameters}
+\item{Iba}{Cross information between target and nuisance parameters.}
 }
 \value{
 Numeric matrix.

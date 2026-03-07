@@ -2,22 +2,33 @@
 % Please edit documentation in R/Class.R
 \name{predict.fit}
 \alias{predict.fit}
-\title{Prediction from a Fitted Regression Model}
+\title{Predict from a Fitted Binary Regression Model}
 \usage{
-\method{predict}{fit}(object, ..., X = NULL, type = "eta")
+\method{predict}{fit}(object, ..., x = NULL, type = "eta", se.fit = FALSE)
 }
 \arguments{
-\item{object}{A \code{fit} object.}
+\item{object}{An object of class \code{fit}.}
 
 \item{...}{Unused.}
 
-\item{X}{Numeric model matrix. If om}
+\item{x}{Optional new model matrix; if \code{NULL}, fitted \code{eta} or
+\code{response} from the fit are returned.}
 
-\item{type}{Either response or eta, the linear predictor.}
+\item{type}{\code{"eta"} for linear predictor, \code{"response"} for fitted
+probabilities \eqn{P(Y=1)}.}
+
+\item{se.fit}{If \code{TRUE}, return a list with \code{fit} and \code{se.fit}
+(standard errors of the linear predictor). Requires \code{x} to be supplied.}
 }
 \value{
-A numeric vector of predictions.
+If \code{se.fit = FALSE}, a numeric vector of predictions. If
+  \code{se.fit = TRUE}, a list with elements \code{fit} (predictions) and
+  \code{se.fit} (vector of standard errors).
 }
 \description{
-Returns the estimated residuals from an object of class \code{fit}.
+Returns either the linear predictor \eqn{\eta = x'\hat{\beta}} or the fitted
+probability \eqn{\mu = g^{-1}(\eta)}. If \code{x} is omitted, uses the
+linear predictor from the fit (fitted values). When \code{se.fit = TRUE},
+standard errors for the linear predictor are returned; \code{x} must be
+supplied to compute them.
 }

@@ -2,15 +2,18 @@
 % Please edit documentation in R/Class.R
 \name{coef.fit}
 \alias{coef.fit}
-\title{Extract Coefficients from a Fitted Regression Model}
+\title{Extract Coefficients from a Fitted Binary Regression Model}
 \usage{
 \method{coef}{fit}(object, ...)
 }
 \arguments{
-\item{object}{A \code{fit} object.}
+\item{object}{An object of class \code{fit}.}
 
 \item{...}{Unused.}
 }
+\value{
+Named numeric vector of coefficient estimates.
+}
 \description{
-Returns the estimated regression coefficients from an object of class \code{fit}.
+Returns the estimated regression coefficients (point estimates) as a named vector.
 }

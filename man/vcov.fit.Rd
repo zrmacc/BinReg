@@ -2,21 +2,23 @@
 % Please edit documentation in R/Class.R
 \name{vcov.fit}
 \alias{vcov.fit}
-\title{Extract Covariance Matrix from a Fitted Regression Model}
+\title{Variance-Covariance Matrix for a Fitted Binary Regression Model}
 \usage{
-\method{vcov}{fit}(object, ..., inv = F)
+\method{vcov}{fit}(object, ..., inv = FALSE)
 }
 \arguments{
-\item{object}{A \code{fit} object.}
+\item{object}{An object of class \code{fit}.}
 
 \item{...}{Unused.}
 
-\item{inv}{Invert information matrix?}
+\item{inv}{If \code{FALSE}, return the information matrix \eqn{J}. If
+\code{TRUE}, return \eqn{J^{-1}} (covariance matrix of the coefficients).}
 }
 \value{
-A numeric matrix.
+Numeric matrix (square, with dimension equal to the number of coefficients).
 }
 \description{
-Returns the (inverse) Fisher information of the regression
-coefficient \eqn{\hat{\beta}}.
+Returns the observed information matrix \eqn{J} (negative Hessian at the MLE),
+or its inverse \eqn{J^{-1}} (asymptotic covariance of \eqn{\hat{\beta}}) if
+\code{inv = TRUE}.
 }

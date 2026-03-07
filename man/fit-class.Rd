@@ -3,23 +3,26 @@
 \docType{class}
 \name{fit-class}
 \alias{fit-class}
-\title{Regression Model}
+\title{Fit Object for Binary Regression}
 \description{
-Defines the object class returned by fitting functions.
+S4 class returned by \code{FitBinReg}. Holds the fitted model, coefficient
+table (point estimates, SEs, CIs, Wald p-values), linear predictors, observed
+information matrix, and raw residuals.
 }
 \section{Slots}{
 
 \describe{
-\item{\code{Model}}{Type of fit.}
+\item{\code{Model}}{Character: link name (\code{"logistic"}, \code{"probit"}, or \code{"robit"}).}
 
-\item{\code{Df}}{Degrees of freedom, if using the robit model.}
+\item{\code{Df}}{List with element \code{df}; used for robit (degrees of freedom), \code{NULL} otherwise.}
 
-\item{\code{Coefficients}}{Regression coefficients.}
+\item{\code{Coefficients}}{Data frame with columns \code{Coeff} (name), \code{Point}, \code{SE},
+\code{lower}, \code{upper}, and \code{p}.}
 
-\item{\code{Eta}}{Linear predictors.}
+\item{\code{Eta}}{Numeric vector of fitted linear predictors \eqn{x_i'\hat{\beta}}.}
 
-\item{\code{Information}}{Information.}
+\item{\code{Information}}{Numeric matrix: observed information (negative Hessian) at the MLE.}
 
-\item{\code{Residuals}}{Phenotypic residuals.}
+\item{\code{Residuals}}{Numeric vector of raw residuals \eqn{y_i - \hat{\mu}_i}.}
 }}
 

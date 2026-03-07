@@ -2,15 +2,18 @@
 % Please edit documentation in R/Class.R
 \name{print.fit}
 \alias{print.fit}
-\title{Print for Regression Models}
+\title{Print a Fitted Binary Regression Model}
 \usage{
 \method{print}{fit}(x, ...)
 }
 \arguments{
-\item{x}{A \code{fit} object.}
+\item{x}{An object of class \code{fit}.}
 
 \item{...}{Unused.}
 }
+\value{
+\code{invisible(NULL)}.
+}
 \description{
-Print method for objects of class \code{fit}.
+Displays the model type and a rounded coefficient table (point, SE, CI, p-value).
 }

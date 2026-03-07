@@ -1,22 +1,26 @@
-# Purpose: Weights for binary regression models
-# Updated: 180914
+# Purpose: IRLS weights for binary regression models.
+#
+# Updated: 2026-03-06.
 
-#' Weights for Binary Regression
-#' 
-#' @param h Linear predictor. 
-#' @param model Selected from among logistic, probit, and robit.
-#' @param df Degrees of freedom if the robit model is selected. 
-#' @importFrom stats dlogis dnorm pnorm dt pt
-
-weight.BinReg = function(h,model,df=NULL){
-  # Calculate weights
-  if(model=="logistic"){
-    Out = dlogis(x=h);
-  } else if(model=="probit"){
-    Out = dnorm(x=h)^2/(pnorm(q=h)*pnorm(q=-h));
-  } else if(model=="robit"){
-    Out = dt(x=h,df=df)^2/(pt(q=h,df=df)*pt(q=-h,df=df));
+#' IRLS Weights for Binary Regression
+#'
+#' Computes the IRLS weight for each observation: \eqn{w = \delta^2 / (\mu(1-\mu))}
+#' in link-specific form (logistic, probit, or robit).
+#'
+#' @param h Linear predictor \eqn{\eta} (vector or scalar).
+#' @param model Link name: \code{"logistic"}, \code{"probit"}, or \code{"robit"}.
+#' @param df Degrees of freedom for the robit link (required when \code{model == "robit"}).
+#'
+#' @return A vector of positive weights with the same length as \code{h}.
+#'
+#' @keywords internal
+WeightBinReg <- function(h, model, df = NULL) {
+  delta <- DeltaBinReg(h = h, model = model, df = df)
+  if (model == "logistic") {
+    out <- delta
+  } else {
+    mu <- ActBinReg(h = h, model = model, df = df)
+    out <- (delta^2) / (mu * (1 - mu))
   }
-  # Output
-  return(Out);
+  return(out)
 }

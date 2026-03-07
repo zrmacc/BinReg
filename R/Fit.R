@@ -1,145 +1,147 @@
-# Purpose: Master fitting function
-# Updated: 180914
+# Purpose: Master fitting function for binary regression.
+# Updated: 2026-03-06.
+
+#' Coefficient table for FitBinReg
+#'
+#' Builds a data frame of coefficient names, point estimates, SEs, confidence
+#' limits, and Wald p-values from the inverse information matrix.
+#'
+#' @param coef_names Character vector of coefficient names.
+#' @param b_1 Numeric vector of point estimates.
+#' @param j_inv Inverse of the observed information matrix.
+#' @param sig Significance level for confidence intervals.
+#'
+#' @return Data frame with columns \code{Coeff}, \code{Point}, \code{SE},
+#'   \code{lower}, \code{upper}, \code{p}.
+#'
+#' @keywords internal
+.CoeffFrame <- function(coef_names, b_1, j_inv, sig) {
+  se <- sqrt(diag(j_inv))
+  out <- data.frame(coef_names, b_1, se)
+  colnames(out) <- c("Coeff", "Point", "SE")
+  z <- stats::qnorm(1 - sig / 2)
+  out$lower <- out$Point - z * out$SE
+  out$upper <- out$Point + z * out$SE
+  out$p <- 2 * stats::pnorm(abs(out$Point / out$SE), lower.tail = FALSE)
+  return(out)
+}
+
+#' Input Checks for FitBinReg
+#'
+#' Validates arguments for \code{FitBinReg}: \code{y} must be numeric, \code{x}
+#' must be a matrix (or is replaced by an intercept-only matrix if \code{NULL}),
+#' \code{model} must be one of the allowed links, and \code{df} must be supplied
+#' when \code{model == "robit"}. Stops with an error if any check fails.
+#'
+#' @param y Outcome vector (must be numeric; used to get length for default \code{x}).
+#' @param x Model matrix or \code{NULL}; if \code{NULL}, replaced by a single
+#'   intercept column.
+#' @param model Link name: \code{"logistic"}, \code{"probit"}, or \code{"robit"}.
+#' @param df Degrees of freedom for robit (required when \code{model == "robit"}).
+#'
+#' @return The validated model matrix \code{x} (possibly the default intercept-only matrix).
+#'
+#' @keywords internal
+.InputCheck <- function(y, x, model, df) {
+  if (!is.numeric(y)) {
+    stop("A numeric vector is expected for y.")
+  }
+  n <- length(y)
+  if (is.null(x)) {
+    x <- array(1, dim = c(n, 1))
+    colnames(x) <- "int"
+  }
+  if (!is.matrix(x)) {
+    stop("A numeric matrix is expected for x.")
+  }
+  .ValidateModelDF(model = model, df = df)
+  return(x)
+}
 
 #' Fit Binary Regression Model
-#' 
-#' @param y Binary 0/1 outcome vector.
-#' @param X Numeric model matrix. Include an intercept. 
-#' @param model Selected from among logistic, probit, and robit.
-#' @param offset Fixed component added to the linear predictor. 
-#' @param df Degrees of freedom, if using the robit model. 
-#' @param sig Significance level, for CIs.
-#' @param eps Tolerance for Newton-Raphson iterations.
-#' @param maxit Maximum number of NR iterations.
-#' @param report Report fitting progress? 
-#' 
-#' @importFrom methods new
-#' @export 
+#'
+#' Estimates regression coefficients for a binary outcome using iteratively
+#' re-weighted least squares (IRLS). Supports logistic, probit, and robit link
+#' functions. Returns an object of class \code{fit} containing point estimates,
+#' standard errors, confidence intervals, and Wald p-values.
+#'
+#' @param y Binary outcome vector (0/1).
+#' @param x Numeric model matrix; include an intercept column. If \code{NULL}, an
+#'   intercept-only model is used.
+#' @param model Link function: \code{"logistic"}, \code{"probit"}, or \code{"robit"}.
+#' @param offset Optional offset added to the linear predictor (length 1 or \code{length(y)}).
+#' @param df Degrees of freedom for the robit model (required when \code{model == "robit"}).
+#' @param sig Significance level for confidence intervals (default 0.05).
+#' @param eps Convergence tolerance for IRLS: iteration stops when the increase in
+#'   log-likelihood is below this value (default \code{1e-8}).
+#' @param maxit Maximum number of IRLS iterations (default 10).
+#' @param report If \code{TRUE}, report fitting progress (currently unused; reserved for future use).
+#'
+#' @return An object of class \code{fit} with slots \code{Model}, \code{Df},
+#'   \code{Coefficients}, \code{Eta}, \code{Information}, and \code{Residuals}.
+#'
+#' @export
 #' @examples
 #' \dontrun{
-#' set.seed(100);
-#' # Design matrix
-#' X = cbind(1,matrix(rnorm(3e3),nrow=1e3));
-#' # Coefficient
-#' b = c(1,-1,1,0);
-#' 
-#' # Logistic observations
-#' y = rBinReg(X,b,model="logistic");
-#' # Estimate logistic model
-#' M = Fit.BinReg(y,X,model="logistic");
-#' 
-#' # Probit observations
-#' y = rBinReg(X,b,model="probit");
-#' # Estimate probit model
-#' M = Fit.BinReg(y,X,model="probit");
-#' 
-#' # Robit observations
-#' y = rBinReg(X,b,model="robit",df=5);
-#' # Estimate robit model
-#' M = Fit.BinReg(y,X,model="robit",df=5);
+#' set.seed(100)
+#' x <- cbind(1, matrix(stats::rnorm(3e3), nrow = 1e3))
+#' b <- c(1, -1, 1, 0)
+#' y <- GenBinReg(x, b, model = "logistic")
+#' M <- FitBinReg(y, x, model = "logistic")
+#' y <- GenBinReg(x, b, model = "probit")
+#' M <- FitBinReg(y, x, model = "probit")
+#' y <- GenBinReg(x, b, model = "robit", df = 5)
+#' M <- FitBinReg(y, x, model = "robit", df = 5)
 #' }
+FitBinReg <- function(
+    y,
+    x = NULL,
+    model = "logistic",
+    offset = 0,
+    df = NULL,
+    sig = 0.05,
+    eps = 1e-8,
+    maxit = 10,
+    report = TRUE
+) {
+  x <- .InputCheck(y = y, x = x, model = model, df = df)
 
-Fit.BinReg = function(y,X=NULL,model="logistic",offset=0,df=NULL,sig=0.05,eps=1e-8,maxit=10,report=T){
-  # Intput check
-  n = length(y);
-  if(!is.numeric(y)){stop("A numeric vector is expected for y.")};
-  if(is.null(X)){X = array(1,dim=c(n,1)); colnames(X)="int";};
-  if(!is.matrix(X)){stop("A numeric matrix is expected for X.")};
-  Choices = c("logistic","probit","robit");
-  if(!(model%in%Choices)){stop("Select model from among: logistic, probit, robit.")};
-  if((model=="robit")&&is.null(df)){stop("If using the robit model, specify degrees of freedom.")};
-  
-  # Objective function
-  Q = function(h){Q.BinReg(y=y,h=h,model=model,df=df)};
-  # Information function
-  Info = function(h){
-    # Current weights
-    w = as.numeric(weight.BinReg(h=h,model=model,df=df));
-    # Calculate A=X'WX
-    A = matIP(X,w*X);
-    return(A);
+  # Run IRLS in C++ and extract coefficient estimates, linear predictors, information, and residuals.
+  fit <- FitBinRegIRLS(
+    y = y,
+    x = x,
+    model = model,
+    df = if (is.null(df)) 0 else df,
+    offset = offset,
+    maxit = maxit,
+    eps = eps
+  )
+  b_1 <- as.numeric(fit$beta)
+  h_1 <- as.numeric(fit$eta)
+  j <- fit$information
+  e <- as.numeric(fit$residuals)
+
+  # Build coefficient table with SEs, CIs, and Wald p-values.
+  j_inv <- MatInv(j)
+  if (is.null(colnames(x))) {
+    colnames(x) <- paste0("x", seq(1, ncol(x)))
   }
-  # Upate function
-  Update = function(theta){
-    # Current beta
-    b0 = theta$b;
-    # Current linear predictor
-    h0 = MMP(X,b0)+offset;
-    # Initial objective
-    q0 = Q(h0);
-    # Current weights
-    w = weight.BinReg(h=h0,model=model,df=df);
-    # Current means
-    m = act.BinReg(h=h0,model=model,df=df);
-    # Current working vector
-    delta = delta.BinReg(h=h0,model=model,df=df);
-    u = (h0-offset)+(y-m)/(delta);
-    # Update beta
-    b1 = fitWLS(y=u,X=X,w=w)$Beta;
-    # Updated linear predictor
-    h1 = MMP(X,b1)+offset;
-    # Final objective
-    q1 = Q(h1);
-    # Increment
-    d = q1-q0;
-    # Output
-    Out = list("b"=b1,"d"=d);
-    return(Out);
-  }
-  
-  # Initialize
-  theta0 = list();
-  theta0$b = fitOLS(y=(y-offset),X=X)$Beta;
-  
-  ## Maximzation
-  for(i in 1:maxit){
-    # Update
-    theta1 = Update(theta0);
-    # Accept if increment is positive
-    if(theta1$d>0){
-      theta0 = theta1;
-      if(report){cat("Objective increment: ",signif(theta1$d,digits=3),"\n")}
-    }
-    # Terminate if increment is below tolerance
-    if(theta1$d<eps){
-      rm(theta1);
-      break;
-    }
-  };
-  
-  ## Fitting report
-  if(report){
-    if(i<maxit){
-      cat(paste0(i-1," update(s) performed before tolerance limit.\n\n"));
-    } else {
-      cat(paste0(i," update(s) performed without reaching tolerance limit.\n\n"));
-    }
-  };
-  
-  # Final coefficient
-  b1 = theta0$b;
-  # Final linear predictor
-  h1 = MMP(X,b1)+offset;
-  # Information
-  J = Info(h=h1);
-  Ji = matInv(J);
-  se = sqrt(diag(Ji));
-  
-  # Coefficient frame
-  if(is.null(colnames(X))){colnames(X)=paste0("x",seq(1:ncol(X)))};
-  B = data.frame(colnames(X),b1,se);
-  colnames(B) = c("Coeff","Point","SE");
-  
-  # CIs
-  z = qnorm(1-sig/2);
-  B$L = B$Point-z*B$SE;
-  B$U = B$Point+z*B$SE;
-  B$p = 2*pnorm(abs(B$Point/B$SE),lower.tail=F);
-  
-  # Residuals
-  m = act.BinReg(h=h1,model=model,df=df);
-  e = (y-m);
-  # Output
-  Out = new(Class="fit",Model=model,Df=list("df"=df),Coefficients=B,Eta=h1,Information=J,Residuals=e);
-  return(Out);
-};
+  coeff_frame <- .CoeffFrame(
+    coef_names = colnames(x),
+    b_1 = b_1,
+    j_inv = j_inv,
+    sig = sig
+  )
+
+  # Construct and return the fit object.
+  out <- methods::new(
+    Class = "fit",
+    Model = model,
+    Df = list("df" = df),
+    Coefficients = coeff_frame,
+    Eta = h_1,
+    Information = j,
+    Residuals = e
+  )
+  return(out)
+}
