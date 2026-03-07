@@ -1,9 +1,9 @@
 
 # BinReg: Binary Regression Models
 
-Zachary R. McCaw <br> Updated: 2026-03-06
-
 [![R-CMD-check](https://github.com/zrmacc/BinReg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zrmacc/BinReg/actions/workflows/R-CMD-check.yaml)
+
+Zachary R. McCaw <br> Updated: 2026-03-06
 
 ## Package Vignette
 

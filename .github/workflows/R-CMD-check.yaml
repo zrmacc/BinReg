@@ -1,5 +1,5 @@
 # R CMD check runs in the package directory (same directory as DESCRIPTION).
-# If your repo root is one level above the package, set path: BinReg.
+# If your repo root is one level above the package, set working-directory: BinReg.
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 on:
   push:
@@ -48,6 +48,5 @@ jobs:
 
       - uses: r-lib/actions/check-r-package@v2
         with:
-          path: .
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
