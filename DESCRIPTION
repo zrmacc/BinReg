@@ -1,6 +1,6 @@
 Package: BinReg
 Title: BinReg
-Version: 0.0.4
+Version: 0.1.0
 Author: Zachary McCaw
 Maintainer: Zachary McCaw <zmccaw@g.harvard.edu>
 Authors@R: person("Zachary", "McCaw", email = "zmccaw@g.harvard.edu", role = c("aut", "cre"))
