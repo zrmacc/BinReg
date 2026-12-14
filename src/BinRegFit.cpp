@@ -127,8 +127,11 @@ Rcpp::List FitBinRegIRLS(
   for (int it = 0; it < maxit; ++it) {
     arma::vec w = weight_vec(eta, model_idx, df);
     arma::vec mu = act_vec(eta, model_idx, df);
-    arma::vec d = delta_vec(eta, model_idx, df);
-    arma::vec u = (eta - o) + (y - mu) / d;
+    // For the logit link the derivative equals the IRLS weight.
+    arma::vec d;
+    if (model_idx != 0) d = delta_vec(eta, model_idx, df);
+    const arma::vec& derivative = model_idx == 0 ? w : d;
+    arma::vec u = (eta - o) + (y - mu) / derivative;
 
     arma::mat A = x.t() * (x.each_col() % w);
     arma::vec rhs = x.t() * (w % u);
