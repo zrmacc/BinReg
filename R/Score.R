@@ -105,7 +105,7 @@
 #' @param model Link name: \code{"logistic"}, \code{"probit"}, or \code{"robit"}.
 #' @param df Degrees of freedom for the robit model (required when \code{model == "robit"}).
 #' @param method \code{"asymptotic"} for chi-squared p-value; \code{"perturbation"} for
-#'   perturbation-based p-value (Rademacher weights).
+#'   perturbation-based p-value (Rademacher weights on nuisance-adjusted scores).
 #' @param n_perturb Number of perturbation replicates when \code{method = "perturbation"}.
 #' @param seed Optional seed for the RNG when \code{method = "perturbation"} (passed to
 #'   \code{set.seed}); use for reproducible perturbation p-values.
@@ -202,8 +202,11 @@ ScoreBinReg <- function(
     t_score <- as.numeric(score_out$ts)
     scaled_contrib <- as.numeric(w_0 * e_0 / d_0)
     weights <- .RademacherWeights(n_obs = length(y), n_perturb = n_perturb)
+    # The null fit estimates nuisance coefficients. Apply multipliers
+    # to the efficient score, projecting out the nuisance design first.
+    projection <- solve(m_0@Information, crossprod(x_b, w_0 * x_a))
     perturb_stats <- ScorePerturbationBinReg(
-      x_a = x_a,
+      x_a = x_a - x_b %*% projection,
       scaled_contrib = scaled_contrib,
       v_inv = score_out$v_inv,
       weights = weights

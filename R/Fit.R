@@ -54,6 +54,8 @@
   if (!is.matrix(x)) {
     stop("A numeric matrix is expected for x.")
   }
+  if (nrow(x) != n || !is.numeric(x) || any(!is.finite(x)) ||
+      !n || any(!y %in% 0:1)) stop("Supply a finite design and one binary outcome per row.")
   .ValidateModelDF(model = model, df = df)
   return(x)
 }

@@ -20,7 +20,7 @@ WeightBinReg <- function(h, model, df = NULL) {
     out <- delta
   } else {
     mu <- ActBinReg(h = h, model = model, df = df)
-    out <- (delta^2) / (mu * (1 - mu))
+    out <- (delta^2) / (mu * ActBinReg(h = -h, model = model, df = df))
   }
   return(out)
 }

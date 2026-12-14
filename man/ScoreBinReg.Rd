@@ -36,7 +36,7 @@ is \code{TRUE}. Length must equal \code{sum(l)}. Defaults to zero for each.}
 \item{df}{Degrees of freedom for the robit model (required when \code{model == "robit"}).}
 
 \item{method}{\code{"asymptotic"} for chi-squared p-value; \code{"perturbation"} for
-perturbation-based p-value (Rademacher weights).}
+perturbation-based p-value (Rademacher weights on nuisance-adjusted scores).}
 
 \item{n_perturb}{Number of perturbation replicates when \code{method = "perturbation"}.}
 
